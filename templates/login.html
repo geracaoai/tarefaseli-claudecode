@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login · Gestor de Tarefas</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-body">
+    <div class="login-card">
+        <div class="login-header">
+            <div class="logo">✓</div>
+            <h1>Gestor de Tarefas</h1>
+            <p>Entre para gerenciar suas atividades</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" class="login-form">
+            <label>
+                <span>Usuário</span>
+                <input type="text" name="usuario" autofocus required autocomplete="username">
+            </label>
+            <label>
+                <span>Senha</span>
+                <input type="password" name="senha" required autocomplete="current-password">
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+        </form>
+
+        <div class="login-footer">
+            <small>geração.ai · 2026</small>
+        </div>
+    </div>
+</body>
+</html>

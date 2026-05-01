@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minhas Tarefas · Gestor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <span class="logo small">✓</span>
+                <strong>Gestor de Tarefas</strong>
+            </div>
+            <div class="user-area">
+                <span class="user-name">Olá, {{ session['usuario'] }}</span>
+                <a href="{{ url_for('logout') }}" class="btn btn-ghost">Sair</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Total</span>
+                <span class="stat-value">{{ stats['total'] or 0 }}</span>
+            </div>
+            <div class="stat-card stat-pending">
+                <span class="stat-label">Pendentes</span>
+                <span class="stat-value">{{ stats['pendentes'] or 0 }}</span>
+            </div>
+            <div class="stat-card stat-done">
+                <span class="stat-label">Concluídas</span>
+                <span class="stat-value">{{ stats['concluidas'] or 0 }}</span>
+            </div>
+            <div class="stat-card stat-late">
+                <span class="stat-label">Atrasadas</span>
+                <span class="stat-value">{{ stats['atrasadas'] or 0 }}</span>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Nova tarefa</h2>
+            </div>
+            <form method="POST" action="{{ url_for('criar_tarefa') }}" class="task-form">
+                <div class="form-row">
+                    <label class="grow">
+                        <span>Nome *</span>
+                        <input type="text" name="nome" required maxlength="120" placeholder="Ex.: Preparar relatório semanal">
+                    </label>
+                    <label>
+                        <span>Prioridade *</span>
+                        <select name="prioridade" required>
+                            <option value="p1">P1 — Alta</option>
+                            <option value="p2" selected>P2 — Média</option>
+                            <option value="p3">P3 — Baixa</option>
+                        </select>
+                    </label>
+                    <label>
+                        <span>Vencimento *</span>
+                        <input type="date" name="vencimento" required value="{{ hoje }}">
+                    </label>
+                </div>
+                <label>
+                    <span>Descrição</span>
+                    <textarea name="descricao" rows="2" placeholder="Detalhes da tarefa (opcional)"></textarea>
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">+ Adicionar tarefa</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Tarefas</h2>
+                <form method="GET" class="filters">
+                    <input type="search" name="busca" placeholder="Buscar..." value="{{ busca }}">
+                    <select name="filtro">
+                        <option value="todas" {% if filtro == 'todas' %}selected{% endif %}>Todas</option>
+                        <option value="pendentes" {% if filtro == 'pendentes' %}selected{% endif %}>Pendentes</option>
+                        <option value="concluidas" {% if filtro == 'concluidas' %}selected{% endif %}>Concluídas</option>
+                    </select>
+                    <select name="prioridade">
+                        <option value="">Todas prioridades</option>
+                        <option value="p1" {% if prioridade == 'p1' %}selected{% endif %}>P1</option>
+                        <option value="p2" {% if prioridade == 'p2' %}selected{% endif %}>P2</option>
+                        <option value="p3" {% if prioridade == 'p3' %}selected{% endif %}>P3</option>
+                    </select>
+                    <button type="submit" class="btn btn-secondary">Filtrar</button>
+                </form>
+            </div>
+
+            {% if tarefas %}
+                <ul class="task-list">
+                    {% for t in tarefas %}
+                        {% set atrasada = (not t['concluida']) and (t['vencimento'] < hoje) %}
+                        <li class="task-item priority-{{ t['prioridade'] }} {% if t['concluida'] %}done{% endif %} {% if atrasada %}late{% endif %}">
+                            <form method="POST" action="{{ url_for('concluir_tarefa', tarefa_id=t['id']) }}" class="check-form">
+                                <button type="submit" class="check-btn" title="{% if t['concluida'] %}Reabrir{% else %}Concluir{% endif %}">
+                                    {% if t['concluida'] %}●{% else %}○{% endif %}
+                                </button>
+                            </form>
+                            <div class="task-body">
+                                <div class="task-title-row">
+                                    <h3>{{ t['nome'] }}</h3>
+                                    <span class="badge badge-{{ t['prioridade'] }}">{{ t['prioridade']|upper }}</span>
+                                </div>
+                                {% if t['descricao'] %}
+                                    <p class="task-desc">{{ t['descricao'] }}</p>
+                                {% endif %}
+                                <div class="task-meta">
+                                    <span class="meta-item {% if atrasada %}meta-late{% endif %}">
+                                        📅 {{ t['vencimento'] }}{% if atrasada %} — atrasada{% endif %}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="task-actions">
+                                <button type="button" class="btn btn-ghost btn-sm" onclick="abrirEdicao({{ t['id'] }}, '{{ t['nome']|e }}', '{{ t['descricao']|e if t['descricao'] else '' }}', '{{ t['prioridade'] }}', '{{ t['vencimento'] }}')">Editar</button>
+                                <form method="POST" action="{{ url_for('excluir_tarefa', tarefa_id=t['id']) }}" class="inline-form" onsubmit="return confirm('Excluir esta tarefa?');">
+                                    <button type="submit" class="btn btn-danger btn-sm">Excluir</button>
+                                </form>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="empty-state">
+                    <p>Nenhuma tarefa encontrada.</p>
+                    <small>Crie sua primeira tarefa usando o formulário acima.</small>
+                </div>
+            {% endif %}
+        </section>
+    </main>
+
+    <div id="modal-editar" class="modal" aria-hidden="true">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Editar tarefa</h2>
+                <button type="button" class="close-btn" onclick="fecharEdicao()">×</button>
+            </div>
+            <form id="form-editar" method="POST" class="task-form">
+                <label>
+                    <span>Nome *</span>
+                    <input type="text" name="nome" id="edit-nome" required maxlength="120">
+                </label>
+                <label>
+                    <span>Descrição</span>
+                    <textarea name="descricao" id="edit-descricao" rows="3"></textarea>
+                </label>
+                <div class="form-row">
+                    <label class="grow">
+                        <span>Prioridade *</span>
+                        <select name="prioridade" id="edit-prioridade" required>
+                            <option value="p1">P1 — Alta</option>
+                            <option value="p2">P2 — Média</option>
+                            <option value="p3">P3 — Baixa</option>
+                        </select>
+                    </label>
+                    <label class="grow">
+                        <span>Vencimento *</span>
+                        <input type="date" name="vencimento" id="edit-vencimento" required>
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-ghost" onclick="fecharEdicao()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const modal = document.getElementById('modal-editar');
+        const formEditar = document.getElementById('form-editar');
+
+        function abrirEdicao(id, nome, descricao, prioridade, vencimento) {
+            formEditar.action = `/tarefas/${id}/editar`;
+            document.getElementById('edit-nome').value = nome;
+            document.getElementById('edit-descricao').value = descricao;
+            document.getElementById('edit-prioridade').value = prioridade;
+            document.getElementById('edit-vencimento').value = vencimento;
+            modal.classList.add('open');
+            modal.setAttribute('aria-hidden', 'false');
+        }
+
+        function fecharEdicao() {
+            modal.classList.remove('open');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) fecharEdicao();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') fecharEdicao();
+        });
+    </script>
+</body>
+</html>
